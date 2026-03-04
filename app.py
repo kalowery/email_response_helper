@@ -34,6 +34,8 @@ def health() -> dict:
     llm_last_error = getattr(service.llm, "last_error", "")
     llm_step_errors = getattr(service.llm, "last_step_errors", {})
     llm_step_modes = getattr(service.llm, "last_step_modes", {})
+    llm_temperature_disabled = getattr(service.llm, "temperature_disabled", False)
+    llm_temperature_disabled_reason = getattr(service.llm, "temperature_disabled_reason", "")
     return {
         "ok": True,
         "docs_root": str(settings.docs_root),
@@ -47,6 +49,8 @@ def health() -> dict:
         "llm_last_error": llm_last_error,
         "llm_step_errors": llm_step_errors,
         "llm_step_modes": llm_step_modes,
+        "llm_temperature_disabled": llm_temperature_disabled,
+        "llm_temperature_disabled_reason": llm_temperature_disabled_reason,
         "messaging_channel": service.messaging.channel,
         "digest_email_channel": service.digest_email.channel,
     }

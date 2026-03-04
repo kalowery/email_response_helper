@@ -211,6 +211,8 @@ class OpenAILLM:
         self.last_step_errors: dict[str, str] = {}
         self.last_step_modes: dict[str, str] = {}
         self.last_api_path = "responses"
+        self.temperature_disabled = False
+        self.temperature_disabled_reason = ""
 
     def _create_text(
         self,
@@ -246,11 +248,6 @@ class OpenAILLM:
                 f"responses_error={responses_error}; chat_completions_error={chat_exc}"
             ) from chat_exc
 
-    @staticmethod
-    def _is_temperature_unsupported(exc: Exception) -> bool:
-        text = str(exc).lower()
-        return "temperature" in text and ("unsupported" in text or "default (1)" in text)
-
     def _responses_create_with_compat(self, *, system: str, user: str, temperature: float):
         payload = {
             "model": self.model,
@@ -258,15 +255,12 @@ class OpenAILLM:
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
-            "temperature": temperature,
         }
-        try:
-            return self.client.responses.create(**payload)
-        except Exception as exc:
-            if not self._is_temperature_unsupported(exc):
-                raise
-            payload.pop("temperature", None)
-            return self.client.responses.create(**payload)
+        return self._create_with_temperature_fallback(
+            create_fn=self.client.responses.create,
+            payload=payload,
+            temperature=temperature,
+        )
 
     def _chat_create_with_compat(self, *, system: str, user: str, temperature: float):
         payload = {
@@ -275,15 +269,36 @@ class OpenAILLM:
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
-            "temperature": temperature,
         }
+        return self._create_with_temperature_fallback(
+            create_fn=self.client.chat.completions.create,
+            payload=payload,
+            temperature=temperature,
+        )
+
+    @staticmethod
+    def _is_temperature_unsupported(exc: Exception) -> bool:
+        text = str(exc).lower()
+        return "temperature" in text and (
+            "unsupported" in text
+            or "default (1)" in text
+            or "only the default" in text
+        )
+
+    def _create_with_temperature_fallback(self, *, create_fn, payload: dict, temperature: float):
+        if self.temperature_disabled:
+            return create_fn(**payload)
+
+        payload_with_temperature = dict(payload)
+        payload_with_temperature["temperature"] = temperature
         try:
-            return self.client.chat.completions.create(**payload)
+            return create_fn(**payload_with_temperature)
         except Exception as exc:
             if not self._is_temperature_unsupported(exc):
                 raise
-            payload.pop("temperature", None)
-            return self.client.chat.completions.create(**payload)
+            self.temperature_disabled = True
+            self.temperature_disabled_reason = str(exc)
+            return create_fn(**payload)
 
     def extract_query(self, email: InboundEmail) -> str:
         prompt = (

@@ -7,14 +7,15 @@ import string
 import sys
 import tempfile
 import time
+from importlib import import_module
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 PARENT = HERE.parent
 if str(PARENT) not in sys.path:
     sys.path.insert(0, str(PARENT))
-
-from email_recipient_bot.retrieval import KnowledgeBase
+PACKAGE_NAME = HERE.name
+KnowledgeBase = import_module(f"{PACKAGE_NAME}.retrieval").KnowledgeBase
 
 
 def _rand_words(n: int, rng: random.Random) -> str:

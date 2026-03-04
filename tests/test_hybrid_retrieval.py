@@ -4,13 +4,14 @@ import json
 import sys
 import tempfile
 import unittest
+from importlib import import_module
 from pathlib import Path
 
 repo_parent = Path(__file__).resolve().parents[2]
 if str(repo_parent) not in sys.path:
     sys.path.insert(0, str(repo_parent))
-
-from email_recipient_bot.retrieval import KnowledgeBase
+package_name = Path(__file__).resolve().parents[1].name
+KnowledgeBase = import_module(f"{package_name}.retrieval").KnowledgeBase
 
 
 class FakeEmbeddingProvider:

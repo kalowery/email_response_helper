@@ -1,7 +1,10 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi import HTTPException
+from fastapi.responses import FileResponse
 
 from .models import EnqueueJobResponse, ProcessEmailRequest, ProcessEmailResponse, WebhookEnvelope
 from .providers.email import GmailProvider, GraphProvider
@@ -15,16 +18,35 @@ service = runtime.service
 gmail_provider = GmailProvider()
 graph_provider = GraphProvider()
 
-app = FastAPI(title="Multi-Recipient Email Reference Bot", version="0.1.0")
+app = FastAPI(title="Email Response Helper", version="0.1.0")
+UI_INDEX_PATH = Path(__file__).resolve().parent / "ui" / "index.html"
+
+
+@app.get("/")
+def ui_home() -> FileResponse:
+    return FileResponse(UI_INDEX_PATH)
 
 
 @app.get("/health")
 def health() -> dict:
+    llm_provider = type(service.llm).__name__
+    llm_mode = getattr(service.llm, "last_mode", "n/a")
+    llm_last_error = getattr(service.llm, "last_error", "")
+    llm_step_errors = getattr(service.llm, "last_step_errors", {})
+    llm_step_modes = getattr(service.llm, "last_step_modes", {})
     return {
         "ok": True,
         "docs_root": str(settings.docs_root),
         "url_catalog_path": str(settings.url_catalog_path),
         "sqlite_path": str(settings.sqlite_path),
+        "openai_api_key_configured": bool(settings.openai_api_key),
+        "openai_api_key_source": settings.openai_api_key_source,
+        "openai_base_url": settings.openai_base_url,
+        "llm_provider": llm_provider,
+        "llm_last_mode": llm_mode,
+        "llm_last_error": llm_last_error,
+        "llm_step_errors": llm_step_errors,
+        "llm_step_modes": llm_step_modes,
         "messaging_channel": service.messaging.channel,
         "digest_email_channel": service.digest_email.channel,
     }

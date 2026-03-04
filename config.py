@@ -5,6 +5,17 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
+def _env_with_source(*names: str) -> tuple[str | None, str | None]:
+    for name in names:
+        value = os.getenv(name)
+        if value is None:
+            continue
+        trimmed = value.strip()
+        if trimmed:
+            return trimmed, name
+    return None, None
+
+
 @dataclass(frozen=True)
 class Settings:
     bot_email: str
@@ -14,6 +25,8 @@ class Settings:
     top_k: int
     openai_model: str
     openai_api_key: str | None
+    openai_api_key_source: str | None
+    openai_base_url: str | None
     embedding_model: str
     embeddings_enabled: bool
     hybrid_lexical_weight: float
@@ -38,6 +51,9 @@ def get_settings() -> Settings:
         os.getenv("BOT_SQLITE_PATH", str(base_dir / "bot_state.sqlite3"))
     ).resolve()
 
+    openai_api_key, openai_api_key_source = _env_with_source("LLM_GATEWAY_KEY", "OPENAI_API_KEY")
+    openai_base_url, _ = _env_with_source("LLM_BASE_URL", "OPENAI_BASE_URL")
+
     return Settings(
         bot_email=os.getenv("BOT_EMAIL", "bot@example.com").lower(),
         docs_root=docs_root,
@@ -45,7 +61,9 @@ def get_settings() -> Settings:
         sqlite_path=sqlite_path,
         top_k=int(os.getenv("BOT_TOP_K", "5")),
         openai_model=os.getenv("OPENAI_MODEL", "gpt-5-mini"),
-        openai_api_key=os.getenv("OPENAI_API_KEY"),
+        openai_api_key=openai_api_key,
+        openai_api_key_source=openai_api_key_source,
+        openai_base_url=openai_base_url,
         embedding_model=os.getenv("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small"),
         embeddings_enabled=os.getenv("BOT_EMBEDDINGS_ENABLED", "true").strip().lower()
         in {"1", "true", "yes", "on"},

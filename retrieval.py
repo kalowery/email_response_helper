@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import math
 import re
 import sqlite3
@@ -11,6 +12,16 @@ from .models import KnowledgeSource
 from .providers.embeddings import EmbeddingProvider
 
 TOKEN_RE = re.compile(r"[a-zA-Z0-9_]{2,}")
+PDF_LOGGER_NAME = "pypdf"
+
+
+class _MemoryWarningHandler(logging.Handler):
+    def __init__(self) -> None:
+        super().__init__(level=logging.WARNING)
+        self.messages: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.messages.append(record.getMessage())
 
 
 def tokenize(text: str) -> list[str]:
@@ -108,6 +119,7 @@ class KnowledgeBase:
         self._reload_vector_cache()
 
     def _load_docs(self) -> list[KnowledgeSource]:
+        supported_suffixes = {".txt", ".md", ".rst", ".docx", ".pptx", ".pdf"}
         out: list[KnowledgeSource] = []
         if not self.docs_root.exists():
             return out
@@ -115,11 +127,19 @@ class KnowledgeBase:
         for path in sorted(self.docs_root.rglob("*")):
             if not path.is_file():
                 continue
-            if path.suffix.lower() not in {".txt", ".md", ".rst"}:
+            suffix = path.suffix.lower()
+            if suffix not in supported_suffixes:
                 continue
 
             try:
-                content = path.read_text(encoding="utf-8", errors="ignore")
+                if suffix in {".txt", ".md", ".rst"}:
+                    content = path.read_text(encoding="utf-8", errors="ignore")
+                elif suffix == ".docx":
+                    content = self._extract_docx_text(path)
+                elif suffix == ".pptx":
+                    content = self._extract_pptx_text(path)
+                else:
+                    content = self._extract_pdf_text(path)
             except OSError:
                 continue
 
@@ -132,6 +152,98 @@ class KnowledgeBase:
                 )
             )
         return out
+
+    def _extract_docx_text(self, path: Path) -> str:
+        try:
+            from docx import Document
+        except Exception:
+            return ""
+
+        try:
+            doc = Document(path)
+        except Exception:
+            return ""
+
+        chunks: list[str] = []
+        for para in doc.paragraphs:
+            text = para.text.strip()
+            if text:
+                chunks.append(text)
+        return "\n".join(chunks)
+
+    def _extract_pptx_text(self, path: Path) -> str:
+        try:
+            from pptx import Presentation
+        except Exception:
+            return ""
+
+        try:
+            presentation = Presentation(path)
+        except Exception:
+            return ""
+
+        chunks: list[str] = []
+        for slide in presentation.slides:
+            for shape in slide.shapes:
+                text = getattr(shape, "text", None)
+                if not text:
+                    continue
+                text = str(text).strip()
+                if text:
+                    chunks.append(text)
+        return "\n".join(chunks)
+
+    def _extract_pdf_text(self, path: Path) -> str:
+        try:
+            from pypdf import PdfReader
+        except Exception:
+            return ""
+
+        logger = logging.getLogger(PDF_LOGGER_NAME)
+        capture_handler = _MemoryWarningHandler()
+        old_handlers = list(logger.handlers)
+        old_level = logger.level
+        old_propagate = logger.propagate
+        logger.handlers = [capture_handler]
+        logger.setLevel(logging.WARNING)
+        logger.propagate = False
+
+        try:
+            try:
+                reader = PdfReader(str(path))
+            except Exception as exc:
+                self._warn_pdf_issue(path, f"unreadable ({exc})")
+                return ""
+
+            chunks: list[str] = []
+            page_extract_errors = 0
+            for page in reader.pages:
+                try:
+                    text = (page.extract_text() or "").strip()
+                except Exception:
+                    page_extract_errors += 1
+                    text = ""
+                if text:
+                    chunks.append(text)
+
+            if capture_handler.messages or page_extract_errors > 0:
+                details = []
+                if capture_handler.messages:
+                    details.append("parser warnings")
+                if page_extract_errors > 0:
+                    details.append(f"{page_extract_errors} page extraction errors")
+                self._warn_pdf_issue(path, ", ".join(details))
+            elif not chunks:
+                self._warn_pdf_issue(path, "no extractable text")
+
+            return "\n".join(chunks)
+        finally:
+            logger.handlers = old_handlers
+            logger.setLevel(old_level)
+            logger.propagate = old_propagate
+
+    def _warn_pdf_issue(self, path: Path, details: str) -> None:
+        print(f"[index] pdf degraded/unreadable: {path} ({details})", flush=True)
 
     def _load_urls(self) -> list[KnowledgeSource]:
         out: list[KnowledgeSource] = []

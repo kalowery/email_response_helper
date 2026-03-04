@@ -83,3 +83,77 @@ def parse_forwarded_email(body: str) -> ForwardedContext:
         to_recipients=to_recipients,
         cc_recipients=cc_recipients,
     )
+
+
+HEADER_LINE_RE = re.compile(r"^\s*(from|to|cc|subject|date|sent)\s*:\s*(.*)$", re.IGNORECASE)
+
+
+def _parse_thread_header_blocks(body: str) -> list[dict[str, str]]:
+    lines = body.splitlines()
+    out: list[dict[str, str]] = []
+    i = 0
+    n = len(lines)
+
+    while i < n:
+        start = i
+        m = HEADER_LINE_RE.match(lines[i])
+        if not m:
+            i += 1
+            continue
+
+        headers: dict[str, str] = {}
+        header_count = 0
+        while i < n:
+            raw_line = lines[i].rstrip("\r")
+            m = HEADER_LINE_RE.match(raw_line)
+            if m:
+                key = m.group(1).lower()
+                value = m.group(2).strip()
+                if key in headers and value:
+                    headers[key] = (headers[key] + " " + value).strip()
+                else:
+                    headers[key] = value
+                header_count += 1
+                i += 1
+                continue
+
+            if raw_line.startswith((" ", "\t")) and headers:
+                last_key = list(headers.keys())[-1]
+                continuation = raw_line.strip()
+                if continuation:
+                    headers[last_key] = (headers[last_key] + " " + continuation).strip()
+                i += 1
+                continue
+
+            if not raw_line.strip():
+                i += 1
+                break
+            break
+
+        if header_count >= 2 and ("to" in headers or "cc" in headers):
+            out.append(headers)
+        else:
+            i = start + 1
+
+    return out
+
+
+def extract_thread_recipients(body: str, bot_email: str | None = None) -> list[str]:
+    """
+    Extract recipients from thread-style header blocks (To/Cc lines only),
+    while ignoring arbitrary email addresses mentioned in freeform body text.
+    """
+    blocks = _parse_thread_header_blocks(body)
+    if not blocks:
+        return []
+
+    recipients: set[str] = set()
+    # Use top-most thread headers first (most relevant to user-pasted context),
+    # then merge any additional thread blocks.
+    for block in blocks:
+        recipients.update(_extract_addresses(block.get("to", "")))
+        recipients.update(_extract_addresses(block.get("cc", "")))
+
+    if bot_email:
+        recipients.discard(bot_email.strip().lower())
+    return sorted(recipients)

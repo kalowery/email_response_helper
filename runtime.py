@@ -25,6 +25,8 @@ def build_runtime() -> Runtime:
     storage = Storage(settings.sqlite_path)
     embedding_provider = build_embedding_provider(
         api_key=settings.openai_api_key,
+        base_url=settings.openai_base_url,
+        api_key_source=settings.openai_api_key_source,
         enabled=settings.embeddings_enabled,
         model=settings.embedding_model,
     )
@@ -37,7 +39,12 @@ def build_runtime() -> Runtime:
         embedding_weight=settings.hybrid_embedding_weight,
     )
     knowledge_base.refresh()
-    llm = build_llm(settings.openai_api_key, settings.openai_model)
+    llm = build_llm(
+        settings.openai_api_key,
+        settings.openai_model,
+        settings.openai_base_url,
+        settings.openai_api_key_source,
+    )
     messaging = build_messaging_provider(
         settings.twilio_account_sid,
         settings.twilio_auth_token,

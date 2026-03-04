@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 from .config import Settings
-from .forwarded_parser import parse_forwarded_email
-from .models import InboundEmail, ProcessEmailResponse, RecipientRecommendation, ReferenceLine
+from .forwarded_parser import extract_thread_recipients, parse_forwarded_email
+from .models import EmailDraft, InboundEmail, ProcessEmailResponse, RecipientRecommendation, ReferenceLine
 from .providers.digest_email import DigestEmailProvider
 from .providers.llm import LLMProvider
 from .providers.messaging import MessagingProvider
@@ -67,15 +67,28 @@ class EmailAnalysisService:
                 to=forwarded.to_recipients,
                 cc=forwarded.cc_recipients,
             )
-            recipients = sorted({*forwarded.to_recipients, *forwarded.cc_recipients})
+            recipients = sorted(
+                {r for r in {*forwarded.to_recipients, *forwarded.cc_recipients} if r != self.settings.bot_email}
+            )
         else:
             analysis_email = email
             recipients = self._target_recipients(email)
+            if not recipients:
+                recipients = extract_thread_recipients(
+                    analysis_email.body,
+                    bot_email=self.settings.bot_email,
+                )
 
         query = self.llm.extract_query(analysis_email)
         sources = self.knowledge_base.search(query, top_k=self.settings.top_k)
         refs = self.llm.generate_reference_lines(analysis_email, sources)
         recs = self.llm.generate_recipient_recommendations(analysis_email, recipients, refs)
+        draft_subject, draft_body = self.llm.generate_email_draft(
+            analysis_email,
+            recipients,
+            recs,
+            refs,
+        )
 
         summary_text = self._compose_summary_text(refs)
         run_id = self.storage.create_run(analysis_email, recipients, summary_text, refs)
@@ -110,4 +123,10 @@ class EmailAnalysisService:
             references=refs,
             recipient_recommendations=recs,
             forwarded_detected=forwarded.detected,
+            email_draft=EmailDraft(
+                subject=draft_subject,
+                to=recipients,
+                cc=[],
+                body=draft_body,
+            ),
         )

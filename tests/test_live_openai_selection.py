@@ -4,26 +4,28 @@ import os
 import sys
 import tempfile
 import unittest
+from importlib import import_module
 from pathlib import Path
 from unittest.mock import patch
 
 
 class LiveOpenAISelectionTest(unittest.TestCase):
     def test_openai_selects_expected_sample_sources(self) -> None:
-        api_key = os.getenv("OPENAI_API_KEY")
+        api_key = os.getenv("LLM_GATEWAY_KEY") or os.getenv("OPENAI_API_KEY")
         if not api_key:
-            self.skipTest("OPENAI_API_KEY not set; skipping live OpenAI integration test")
+            self.skipTest("LLM_GATEWAY_KEY/OPENAI_API_KEY not set; skipping live OpenAI integration test")
 
         repo_parent = Path(__file__).resolve().parents[2]
         if str(repo_parent) not in sys.path:
             sys.path.insert(0, str(repo_parent))
+        package_name = Path(__file__).resolve().parents[1].name
 
         # Import inside test so skip happens before module import side effects.
-        import email_recipient_bot
-        from email_recipient_bot.models import InboundEmail
-        from email_recipient_bot.runtime import build_runtime
+        pkg = import_module(package_name)
+        InboundEmail = import_module(f"{package_name}.models").InboundEmail
+        build_runtime = import_module(f"{package_name}.runtime").build_runtime
 
-        pkg_root = Path(email_recipient_bot.__file__).resolve().parent
+        pkg_root = Path(pkg.__file__).resolve().parent
 
         with tempfile.TemporaryDirectory() as tmpdir:
             sqlite_path = str(Path(tmpdir) / "live_test.sqlite3")
@@ -31,7 +33,8 @@ class LiveOpenAISelectionTest(unittest.TestCase):
             with patch.dict(
                 os.environ,
                 {
-                    "OPENAI_API_KEY": api_key,
+                    "LLM_GATEWAY_KEY": api_key,
+                    "OPENAI_API_KEY": "",
                     "OPENAI_MODEL": os.getenv("OPENAI_MODEL", "gpt-5-mini"),
                     "BOT_SQLITE_PATH": sqlite_path,
                     "BOT_DOCS_ROOT": str(pkg_root / "knowledge" / "docs"),

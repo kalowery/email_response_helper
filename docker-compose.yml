@@ -1,18 +1,24 @@
 services:
   bot-api:
     build:
-      context: ..
-      dockerfile: email_recipient_bot/Dockerfile
+      context: .
+      dockerfile: Dockerfile
+      args:
+        PACKAGE_NAME: ${PACKAGE_NAME:-email_response_helper}
     ports:
       - "8090:8090"
     environment:
+      PACKAGE_NAME: ${PACKAGE_NAME:-email_response_helper}
       BOT_EMAIL: bot@example.com
-      BOT_DOCS_ROOT: /app/email_recipient_bot/knowledge/docs
-      BOT_URL_CATALOG: /app/email_recipient_bot/knowledge/urls.json
+      BOT_DOCS_ROOT: /app/${PACKAGE_NAME:-email_response_helper}/knowledge/docs
+      BOT_URL_CATALOG: /app/${PACKAGE_NAME:-email_response_helper}/knowledge/urls.json
       BOT_SQLITE_PATH: /data/bot_state.sqlite3
       BOT_TOP_K: "5"
+      LLM_GATEWAY_KEY: ${LLM_GATEWAY_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5-mini}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
       TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
       TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
       TWILIO_FROM_NUMBER: ${TWILIO_FROM_NUMBER:-}
@@ -26,18 +32,24 @@ services:
 
   bot-worker:
     build:
-      context: ..
-      dockerfile: email_recipient_bot/Dockerfile
-    command: ["python", "-m", "email_recipient_bot.worker"]
+      context: .
+      dockerfile: Dockerfile
+      args:
+        PACKAGE_NAME: ${PACKAGE_NAME:-email_response_helper}
+    command: ["/bin/sh", "-c", "python -m ${PACKAGE_NAME:-email_response_helper}.worker"]
     environment:
+      PACKAGE_NAME: ${PACKAGE_NAME:-email_response_helper}
       BOT_EMAIL: bot@example.com
-      BOT_DOCS_ROOT: /app/email_recipient_bot/knowledge/docs
-      BOT_URL_CATALOG: /app/email_recipient_bot/knowledge/urls.json
+      BOT_DOCS_ROOT: /app/${PACKAGE_NAME:-email_response_helper}/knowledge/docs
+      BOT_URL_CATALOG: /app/${PACKAGE_NAME:-email_response_helper}/knowledge/urls.json
       BOT_SQLITE_PATH: /data/bot_state.sqlite3
       BOT_TOP_K: "5"
       BOT_WORKER_POLL_SECONDS: "1.5"
+      LLM_GATEWAY_KEY: ${LLM_GATEWAY_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5-mini}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
       TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
       TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
       TWILIO_FROM_NUMBER: ${TWILIO_FROM_NUMBER:-}

@@ -23,6 +23,13 @@ class RecipientRecommendation(BaseModel):
     recommended_response: str
 
 
+class EmailDraft(BaseModel):
+    subject: str
+    to: list[str] = Field(default_factory=list)
+    cc: list[str] = Field(default_factory=list)
+    body: str
+
+
 class ProcessEmailRequest(BaseModel):
     email: InboundEmail
     dry_run: bool = True
@@ -35,6 +42,7 @@ class ProcessEmailResponse(BaseModel):
     references: list[ReferenceLine]
     recipient_recommendations: list[RecipientRecommendation] = Field(default_factory=list)
     forwarded_detected: bool = False
+    email_draft: EmailDraft | None = None
 
 
 class EnqueueJobResponse(BaseModel):

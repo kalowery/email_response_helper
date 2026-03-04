@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Email Recipient Bot UI</title>
+  <style>
+    :root {
+      --bg: #f4f2ea;
+      --panel: #fffdf8;
+      --ink: #1f2a24;
+      --muted: #5b6b62;
+      --accent: #0f766e;
+      --accent-2: #c2410c;
+      --border: #d9d3c3;
+      --shadow: 0 20px 60px rgba(31, 42, 36, 0.12);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Avenir Next", "Trebuchet MS", "Segoe UI", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 10% 10%, #e9f5f2 0%, transparent 38%),
+        radial-gradient(circle at 90% 15%, #fbe8dc 0%, transparent 40%),
+        linear-gradient(135deg, #f3f0e6 0%, #f7f5ef 100%);
+      min-height: 100vh;
+    }
+
+    .wrap {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 36px 18px 64px;
+      animation: fade-in 420ms ease-out;
+    }
+
+    .hero {
+      margin-bottom: 22px;
+    }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.6rem, 2vw + 1rem, 2.5rem);
+      letter-spacing: 0.02em;
+      line-height: 1.1;
+    }
+
+    .hero p {
+      margin: 0;
+      color: var(--muted);
+      max-width: 68ch;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 18px;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px;
+    }
+
+    .card h2 {
+      margin: 0 0 14px;
+      font-size: 1.05rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 12px;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    input, textarea {
+      width: 100%;
+      margin-top: 6px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font: inherit;
+      color: var(--ink);
+      background: #fff;
+    }
+
+    textarea { min-height: 116px; resize: vertical; }
+    #body { min-height: 220px; }
+
+    .row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin-top: 8px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 11px 16px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      background: linear-gradient(135deg, var(--accent), #0b948a);
+      color: #fff;
+      cursor: pointer;
+      transition: transform .12s ease, box-shadow .12s ease;
+      box-shadow: 0 10px 24px rgba(15, 118, 110, 0.28);
+    }
+
+    button:hover { transform: translateY(-1px); }
+    button:disabled { opacity: .7; cursor: not-allowed; transform: none; }
+
+    .status { color: var(--muted); font-size: 0.9rem; min-height: 1.2em; }
+    .error { color: var(--accent-2); }
+
+    .result {
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 12px;
+      background: #fff;
+      opacity: 0;
+      transform: translateY(6px);
+      animation: rise .25s ease-out forwards;
+    }
+
+    .result h3 {
+      margin: 0 0 8px;
+      font-size: 0.95rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    ul { margin: 0; padding-left: 18px; }
+    li { margin-bottom: 7px; }
+    pre {
+      margin: 8px 0 0;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #faf8f1;
+      white-space: pre-wrap;
+      font: inherit;
+    }
+
+    .mono {
+      font-family: "SF Mono", "Menlo", "Monaco", monospace;
+      font-size: 0.85rem;
+      word-break: break-all;
+    }
+
+    @media (max-width: 940px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+
+    @keyframes fade-in {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes rise {
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="hero">
+      <h1>Email Reference Assistant</h1>
+      <p>
+        Paste recipients and message body, then run local retrieval against the document and URL store
+        to get recommended response language and citations.
+      </p>
+    </section>
+
+    <section class="grid">
+      <form id="form" class="card" autocomplete="off">
+        <h2>Input</h2>
+
+        <label>
+          Subject
+          <input id="subject" placeholder="Need rollout references" value="Need rollout references" />
+        </label>
+
+        <label>
+          Sender
+          <input id="sender" placeholder="lead@example.com" value="lead@example.com" />
+        </label>
+
+        <label>
+          Recipients (comma, semicolon, or newline separated)
+          <textarea id="recipients" placeholder="ops@example.com, finance@example.com"></textarea>
+        </label>
+        <p class="status">Leave blank to auto-detect recipients from thread header blocks (`To:`/`Cc:`) in the message body.</p>
+
+        <label>
+          Message Body
+          <textarea id="body" placeholder="Paste inbound email text here">Please send docs on API limits and billing retries for launch readiness.</textarea>
+        </label>
+
+        <div class="actions">
+          <button id="submit" type="submit">Analyze Email</button>
+          <span id="status" class="status"></span>
+        </div>
+      </form>
+
+      <section class="card" aria-live="polite">
+        <h2>Output</h2>
+        <div id="output">
+          <p class="status">No analysis yet.</p>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const form = document.getElementById("form");
+    const output = document.getElementById("output");
+    const statusEl = document.getElementById("status");
+    const submitBtn = document.getElementById("submit");
+
+    function parseRecipients(raw) {
+      return raw
+        .split(/[;,\n]/g)
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean);
+    }
+
+    function esc(text) {
+      return String(text)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    function renderResult(data) {
+      const refs = data.references || [];
+      const recs = data.recipient_recommendations || [];
+      const emailDraft = data.email_draft || null;
+
+      const draftLines = recs.length
+        ? recs.map((r) => `To ${r.recipient}: ${r.recommended_response}`)
+        : [data.summary_text || "No recommendation generated."];
+
+      const refsHtml = refs.length
+        ? `<ul>${refs
+            .map(
+              (r) => `<li><div class="mono">${esc(r.reference)}</div><div>${esc(r.relevance)}</div></li>`
+            )
+            .join("")}</ul>`
+        : `<p class="status">No references returned.</p>`;
+
+      const recsHtml = recs.length
+        ? `<ul>${recs
+            .map((r) => `<li><strong>${esc(r.recipient)}</strong>: ${esc(r.recommended_response)}</li>`)
+            .join("")}</ul>`
+        : `<p class="status">No recipient-specific lines returned.</p>`;
+
+      output.innerHTML = `
+        <div class="result">
+          <h3>Run</h3>
+          <div><span class="mono">${esc(data.run_id || "")}</span></div>
+        </div>
+        <div class="result">
+          <h3>Email-Ready Draft</h3>
+          ${
+            emailDraft
+              ? `<div><strong>Subject:</strong> ${esc(emailDraft.subject || "")}</div>
+                 <div><strong>To:</strong> ${esc((emailDraft.to || []).join(", "))}</div>
+                 <pre>${esc(emailDraft.body || "")}</pre>`
+              : `<p class="status">No email draft returned.</p>`
+          }
+        </div>
+        <div class="result">
+          <h3>Recommended Response Draft</h3>
+          <ul>${draftLines.map((line) => `<li>${esc(line)}</li>`).join("")}</ul>
+        </div>
+        <div class="result">
+          <h3>Recipient Recommendations</h3>
+          ${recsHtml}
+        </div>
+        <div class="result">
+          <h3>References</h3>
+          ${refsHtml}
+        </div>
+      `;
+    }
+
+    form.addEventListener("submit", async (evt) => {
+      evt.preventDefault();
+      statusEl.textContent = "Analyzing...";
+      statusEl.classList.remove("error");
+      submitBtn.disabled = true;
+
+      const subject = document.getElementById("subject").value.trim();
+      const sender = document.getElementById("sender").value.trim();
+      const body = document.getElementById("body").value.trim();
+      const recipients = parseRecipients(document.getElementById("recipients").value);
+
+      if (!subject || !sender || !body) {
+        statusEl.textContent = "Subject, sender, and body are required.";
+        statusEl.classList.add("error");
+        submitBtn.disabled = false;
+        return;
+      }
+
+      const payload = {
+        dry_run: true,
+        email: {
+          subject,
+          body,
+          sender,
+          to: recipients,
+          cc: []
+        }
+      };
+
+      try {
+        const resp = await fetch("/process-email", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+
+        if (!resp.ok) {
+          const text = await resp.text();
+          throw new Error(`HTTP ${resp.status} - ${text.slice(0, 300)}`);
+        }
+
+        const data = await resp.json();
+        renderResult(data);
+        statusEl.textContent = "Analysis complete.";
+      } catch (err) {
+        statusEl.textContent = `Request failed: ${err.message}`;
+        statusEl.classList.add("error");
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
